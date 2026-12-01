@@ -15,14 +15,17 @@ import io.quarkus.runtime.StartupEvent;
  */
 public class ServletStaticResourceShadowingCheck {
 
-    // set by ResteasyServletRecorder, and cleared by the check as they are only needed then
+    // set by a service before the StartupEvent, and cleared by the check as they are only needed then
     private static Collection<String> staticFiles;
     private static Collection<String> welcomeFiles;
 
     /**
-     * Sets the static resources the default servlet serves, see {@link ResteasyServletRecorder#setStaticResources}.
+     * Sets the static resources the default servlet serves. The check runs when the application starts.
+     *
+     * @param staticFiles the paths of the static files, relative to the servlet context path and without the leading slash
+     * @param welcomeFiles the files the default servlet serves for the directories containing them
      */
-    static void setStaticResources(Collection<String> staticFiles, Collection<String> welcomeFiles) {
+    public static void setStaticResources(Collection<String> staticFiles, Collection<String> welcomeFiles) {
         ServletStaticResourceShadowingCheck.staticFiles = staticFiles;
         ServletStaticResourceShadowingCheck.welcomeFiles = welcomeFiles;
     }

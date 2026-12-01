@@ -17,6 +17,8 @@ import org.jboss.jandex.IndexView;
 import org.jboss.jandex.Type;
 
 import io.quarkus.builder.item.SimpleBuildItem;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
@@ -49,6 +51,7 @@ import io.quarkus.vertx.http.deployment.spi.GeneratedStaticResourceBuildItem;
 import io.quarkus.vertx.http.deployment.spi.StaticResourcesBuildItem;
 import io.quarkus.vertx.http.runtime.RouteConstants;
 import io.quarkus.vertx.http.runtime.VertxHttpBuildTimeConfig;
+import io.quarkus.vertx.http.runtime.VertxHttpConfig;
 import io.quarkus.vertx.http.runtime.security.SecurityHandlerPriorities;
 import io.vertx.core.Handler;
 import io.vertx.ext.web.RoutingContext;
@@ -163,8 +166,7 @@ public class ResteasyStandaloneBuildStep {
     }
 
     @BuildStep
-    @Record(RUNTIME_INIT)
-    void checkStaticResourceShadowing(ResteasyStandaloneRecorder recorder,
+    void checkStaticResourceShadowing(ServiceRegistrar serviceRegistrar,
             Optional<ResteasyStandaloneBuildItem> standalone,
             LaunchModeBuildItem launchMode,
             Optional<StaticResourcesBuildItem> staticResources,
@@ -184,7 +186,16 @@ public class ResteasyStandaloneBuildStep {
             }
         }
         if (!staticFilePaths.isEmpty()) {
-            recorder.checkStaticResourceShadowing(httpRootPath.getRootPath(), staticFilePaths);
+            String rootPath = httpRootPath.getRootPath();
+            Set<String> paths = Set.copyOf(staticFilePaths);
+            serviceRegistrar
+                    .forService("io.quarkus.resteasy.static-resource-shadowing-check")
+                    .atPhase(Phase.APPLICATION)
+                    // the warning is disabled with the log level set in the configuration
+                    .after("io.quarkus.logging.configuration")
+                    .require(VertxHttpConfig.class)
+                    .onStart((ctx, httpConfig) -> ResteasyStandaloneRecorder.checkStaticResourceShadowing(rootPath, paths,
+                            httpConfig.staticResources().indexPage()));
         }
     }
 

@@ -93,9 +93,9 @@ public class ResteasyStandaloneRecorder {
      * Logs a warning if static resources shadow endpoints, see {@link StaticResourceShadowingCheck}.
      *
      * @param staticFilePaths the paths of the static resources, relative to the HTTP root path
+     * @param indexPage the page served for the directories containing it
      */
-    public void checkStaticResourceShadowing(String httpRootPath, Set<String> staticFilePaths) {
-        String indexPage = httpRuntimeConfig.getValue().staticResources().indexPage();
+    public static void checkStaticResourceShadowing(String httpRootPath, Set<String> staticFilePaths, String indexPage) {
         new StaticResourceShadowingCheck(deployment.getRegistry(), contextPath)
                 .check(httpRootPath, staticFilePaths, List.of(indexPage));
     }

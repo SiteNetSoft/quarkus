@@ -1,7 +1,5 @@
 package io.quarkus.resteasy.deployment;
 
-import static io.quarkus.deployment.annotations.ExecutionTime.RUNTIME_INIT;
-
 import java.util.List;
 import java.util.Map.Entry;
 import java.util.Optional;
@@ -16,20 +14,18 @@ import org.jboss.resteasy.plugins.server.servlet.HttpServlet30Dispatcher;
 
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.processor.DotNames;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
-import io.quarkus.deployment.annotations.Produce;
-import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
-import io.quarkus.deployment.builditem.ServiceStartBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.resteasy.common.deployment.ResteasyInjectionReadyBuildItem;
 import io.quarkus.resteasy.runtime.ResteasyFilter;
 import io.quarkus.resteasy.runtime.ResteasyServlet;
-import io.quarkus.resteasy.runtime.ResteasyServletRecorder;
 import io.quarkus.resteasy.runtime.ServletStaticResourceShadowingCheck;
 import io.quarkus.resteasy.server.common.deployment.ResteasyServerConfigBuildItem;
 import io.quarkus.resteasy.server.common.deployment.ResteasyServletMappingBuildItem;
@@ -136,11 +132,8 @@ public class ResteasyServletProcessor {
                 .setDefaultScope(DotNames.SINGLETON).build();
     }
 
-    // produces ServiceStartBuildItem to set the static resource paths before the StartupEvent, on which the check runs
     @BuildStep
-    @Record(RUNTIME_INIT)
-    @Produce(ServiceStartBuildItem.class)
-    void checkStaticResourceShadowing(ResteasyServletRecorder recorder,
+    void checkStaticResourceShadowing(ServiceRegistrar serviceRegistrar,
             Capabilities capabilities,
             Optional<ResteasyServerConfigBuildItem> resteasyServerConfig,
             Optional<KnownPathsBuildItem> knownPaths,
@@ -154,9 +147,16 @@ public class ResteasyServletProcessor {
         Set<String> staticFiles = knownPaths.get().knownFiles;
         // the known paths are empty in dev mode, the static resources are then served from the source directories
         if (!staticFiles.isEmpty()) {
-            // records the file paths rather than the request paths: the servlet container records the same strings,
+            // captures the file paths rather than the request paths: the servlet container records the same strings,
             // see UndertowBuildStep#build, and equal string constants are shared, so the application keeps no copy
-            recorder.setStaticResources(staticFiles, welcomeFiles(webMetadata));
+            Set<String> files = Set.copyOf(staticFiles);
+            List<String> welcomeFileNames = List.copyOf(welcomeFiles(webMetadata));
+            serviceRegistrar
+                    .forService("io.quarkus.resteasy.servlet-static-resources")
+                    .atPhase(Phase.INIT)
+                    // sets the static resource paths before the StartupEvent, on which the check runs
+                    .before("io.quarkus.arc.startup-event")
+                    .onStart(ctx -> ServletStaticResourceShadowingCheck.setStaticResources(files, welcomeFileNames));
         }
     }
 
