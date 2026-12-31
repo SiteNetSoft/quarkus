@@ -543,6 +543,9 @@ public final class ArchitectureScanner {
     private void addEntityRelations() {
         List<NodeBuilder> components = new ArrayList<>(nodes.values());
         for (NodeBuilder node : components) {
+            if (node.className == null) {
+                continue;
+            }
             ClassInfo clazz = index.getClassByName(node.className);
             if (clazz == null) {
                 continue;
